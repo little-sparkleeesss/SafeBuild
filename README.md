@@ -141,3 +141,19 @@ podman run --rm --security-opt label=disable -v "$PWD:/src" -w /src quay.io/fedo
 - AI 模型快照固定到 ModelScope 提交 `013e3f401e6aaf81dc03f8048515e33b78a09052`；`ai-inference/model-files.sha256` 校验必需文件，准备脚本与推理服务启动时都会检查，校验失败拒绝加载模型代码。
 - 推理接口 `/v1/infer` 强制校验 `X-Internal-Token`；`INTERNAL_API_TOKEN` 未配置时拒绝全部推理请求（401），`/health` 仅返回健康状态。
 - 内部接口 `/internal/v1/**` 需 `X-Internal-Token`，网关拒绝外部访问该路径前缀。
+
+## 许可
+
+本项目自有源代码采用 [MIT License](LICENSE)（Copyright (c) 2026 little-sparkleeesss）。
+
+第三方依赖、模型权重与外部服务镜像不适用 MIT，各自保留原许可证；本项目未修改其源码，主要评估结论如下：
+
+| 范围 | 主要许可证 | 需要留意的组件 |
+|---|---|---|
+| `platform-server` | Apache-2.0、BSD、MIT | MySQL Connector/J 为 GPLv2 + FOSS Exception；Logback 为 EPL-2.0 / LGPL-2.1；H2、JUnit 等测试依赖不进入运行时 |
+| `vision-worker` | Apache-2.0、BSD、MIT | JavaCV 为 Apache-2.0（JavaCPP 另列 GPLv2+CPE 选项）；其自带 FFmpeg 原生库为 LGPL-3.0-or-later（使用的是标准产物，未使用 GPL 变体） |
+| `ai-inference` | Apache-2.0、MIT、BSD、PSF | `easydict` 为 LGPL-3.0-only；`certifi`、`tqdm` 为 MPL-2.0；模型权重与示例素材为 Apache-2.0（不随仓库分发） |
+| `web` / `device-simulator` | MIT、Apache-2.0、ISC、BSD | `@fontsource` 字体为 OFL-1.1；`lightningcss` 为 MPL-2.0（构建期依赖） |
+| 部署镜像 | Nginx、nginx-rtmp-module 为 BSD-2-Clause | MySQL、Redis 7 与 Fedora 基础镜像等按各自上游许可单独使用/分发 |
+
+LGPL、MPL、EPL 等弱 copyleft 组件及 OFL 字体均为未修改的独立依赖，不要求本项目源码改用相同许可证；公开分发源码或镜像时，请保留对应组件的许可证与版权通知。模型权重与演示素材来源分别见 `ai-inference/README.md` 与 `deploy/media/README.md`。
