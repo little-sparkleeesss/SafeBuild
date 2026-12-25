@@ -132,6 +132,8 @@ podman run --rm --security-opt label=disable -v "$PWD:/src" -w /src quay.io/fedo
 
 前端、模拟器、AI 推理与 Worker 的运行说明见各自目录下的 `README.md`；后端与部署细节见 `docs/源程序说明.md` 与 `docs/详细设计说明书.md`；测试结果与故障演练记录见 `docs/测试报告.md`。
 
+CI：`.github/workflows/build-images.yml` 通过 `workflow_dispatch` 手动触发，并行构建并推送 6 个镜像到 `ghcr.io/<owner>/safety-<name>:<tag>`：在分支上触发时标签为 `nightly`，选择 Git tag 触发时使用该 tag 作为镜像标签（`platform-server`、`vision-worker`、`ai-inference`、`device-simulator`、`gateway`、`rtmp`）。
+
 ## 安全与约定
 
 - 仅使用 rootless 容器，不启动 rootful 容器。
