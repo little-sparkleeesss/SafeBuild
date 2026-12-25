@@ -1,0 +1,95 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: platform-server
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:safety_platform}?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false&rewriteBatchedStatements=true
+    username: ${MYSQL_USER:safety}
+    password: ${MYSQL_PASSWORD:safety}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 2
+      connection-timeout: 3000
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 800ms
+      connect-timeout: 500ms
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  jackson:
+    default-property-inclusion: always
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2MB
+  main:
+    banner-mode: off
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-jwt-secret-change-me-0123456789abcdef}
+    ttl-hours: ${JWT_TTL_HOURS:8}
+  internal:
+    token: ${INTERNAL_API_TOKEN:internal-dev-token-change-me}
+  netty:
+    enabled: ${NETTY_ENABLED:true}
+    port: ${TCP_PORT:9099}
+    auth-timeout-seconds: 5
+    idle-timeout-seconds: 45
+  alarm:
+    pm10-threshold: ${ALARM_PM10_THRESHOLD:150}
+    consecutive-count: ${ALARM_CONSECUTIVE_COUNT:2}
+    cooldown-seconds: ${ALARM_COOLDOWN_SECONDS:120}
+    ai-min-confidence: ${AI_MIN_CONFIDENCE:0.60}
+    ts-skew-ms: 300000
+    ai-ts-skew-ms: 300000
+  command:
+    ack-timeout-ms: ${COMMAND_ACK_TIMEOUT_MS:5000}
+    default-spray-seconds: ${DEFAULT_SPRAY_SECONDS:60}
+    max-spray-seconds: 300
+  camera:
+    reconcile-interval-ms: ${CAMERA_RECONCILE_INTERVAL_MS:5000}
+    nginx-stat-url: ${NGINX_STAT_URL:http://rtmp:8080/stat}
+    nginx-control-url: ${NGINX_CONTROL_URL:http://rtmp:8080/control}
+    internal-rtmp-base-url: ${INTERNAL_RTMP_BASE_URL:rtmp://rtmp:1935/live}
+  snapshot:
+    dir: ${SNAPSHOT_DIR:/snapshots}
+    public-prefix: /snapshots/
+  seed:
+    admin-username: ${SEED_ADMIN_USERNAME:admin}
+    admin-password: ${SEED_ADMIN_PASSWORD:}
+    operator-username: ${SEED_OPERATOR_USERNAME:safety}
+    operator-password: ${SEED_OPERATOR_PASSWORD:}
+
+logging:
+  level:
+    root: INFO
+    com.safety.platform: INFO
+    org.springframework.security: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{requestId:-}] %logger{36} - %msg%n"
