@@ -70,8 +70,9 @@ def _read_image(name: str) -> bytes:
 
 
 MODEL_DIR = _resolve_model_dir()
+TEST_INTERNAL_TOKEN = "test-internal-token"
 os.environ["MODEL_DIR"] = MODEL_DIR
-os.environ.pop("INTERNAL_API_TOKEN", None)
+os.environ["INTERNAL_API_TOKEN"] = TEST_INTERNAL_TOKEN
 os.environ.pop("MODEL_ID", None)
 
 import numpy as np  # noqa: E402
@@ -83,6 +84,14 @@ import app as app_module  # noqa: E402
 class InferenceServiceTest(unittest.TestCase):
     def setUp(self):
         self.client = app_module.app.test_client()
+
+    def _post_infer(self, payload: bytes, headers: dict[str, str] | None = None):
+        merged = {app_module.INTERNAL_TOKEN_HEADER: TEST_INTERNAL_TOKEN}
+        if headers:
+            merged.update(headers)
+        return self.client.post(
+            "/v1/infer", data=payload, content_type="image/jpeg", headers=merged
+        )
 
     def test_health_up(self):
         response = self.client.get("/health")
@@ -97,9 +106,7 @@ class InferenceServiceTest(unittest.TestCase):
 
     def test_infer_000505_detects_no_helmet(self):
         payload = _read_image("000505.jpg")
-        response = self.client.post(
-            "/v1/infer", data=payload, content_type="image/jpeg"
-        )
+        response = self._post_infer(payload)
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
         self.assertEqual(set(data.keys()), {"detections"})
@@ -119,9 +126,7 @@ class InferenceServiceTest(unittest.TestCase):
 
     def test_infer_part2_detects_helmet(self):
         payload = _read_image("part2_002012.jpg")
-        response = self.client.post(
-            "/v1/infer", data=payload, content_type="image/jpeg"
-        )
+        response = self._post_infer(payload)
         self.assertEqual(response.status_code, 200)
         detections = response.get_json()["detections"]
         self.assertTrue(detections, "expected at least one detection")
@@ -140,9 +145,7 @@ class InferenceServiceTest(unittest.TestCase):
     def test_infer_invalid_body_returns_400(self):
         for body in (b"", b"this is not a jpeg image"):
             with self.subTest(body=body[:20]):
-                response = self.client.post(
-                    "/v1/infer", data=body, content_type="image/jpeg"
-                )
+                response = self._post_infer(body)
                 self.assertEqual(response.status_code, 400)
                 data = response.get_json()
                 self.assertIsInstance(data, dict)
@@ -150,16 +153,14 @@ class InferenceServiceTest(unittest.TestCase):
 
     def test_infer_truncated_jpeg_returns_400(self):
         payload = _read_image("000505.jpg")[:256]
-        response = self.client.post(
-            "/v1/infer", data=payload, content_type="image/jpeg"
-        )
+        response = self._post_infer(payload)
         self.assertEqual(response.status_code, 400)
         self.assertIn("error", response.get_json())
 
     def test_token_required_when_configured(self):
         payload = _read_image("000505.jpg")
         with mock.patch.dict(
-            os.environ, {"INTERNAL_API_TOKEN": "test-internal-token"}
+            os.environ, {"INTERNAL_API_TOKEN": TEST_INTERNAL_TOKEN}
         ):
             # /health stays unprotected.
             health = self.client.get("/health")
@@ -180,14 +181,29 @@ class InferenceServiceTest(unittest.TestCase):
             self.assertEqual(wrong.status_code, 401)
             self.assertIn("error", wrong.get_json())
 
-            allowed = self.client.post(
+            allowed = self._post_infer(payload)
+            self.assertEqual(allowed.status_code, 200)
+            self.assertTrue(allowed.get_json()["detections"])
+
+    def test_infer_rejects_when_token_not_configured(self):
+        payload = _read_image("000505.jpg")
+        with mock.patch.dict(os.environ, {"INTERNAL_API_TOKEN": ""}):
+            health = self.client.get("/health")
+            self.assertEqual(health.status_code, 200)
+
+            response = self.client.post(
+                "/v1/infer", data=payload, content_type="image/jpeg"
+            )
+            self.assertEqual(response.status_code, 401)
+            self.assertIn("error", response.get_json())
+
+            with_header = self.client.post(
                 "/v1/infer",
                 data=payload,
                 content_type="image/jpeg",
-                headers={"X-Internal-Token": "test-internal-token"},
+                headers={"X-Internal-Token": "anything"},
             )
-            self.assertEqual(allowed.status_code, 200)
-            self.assertTrue(allowed.get_json()["detections"])
+            self.assertEqual(with_header.status_code, 401)
 
     def test_health_down_when_model_cannot_load(self):
         original_model_dir = os.environ.get("MODEL_DIR")
@@ -210,7 +226,10 @@ class InferenceServiceTest(unittest.TestCase):
                 )
 
                 infer = client.post(
-                    "/v1/infer", data=b"anything", content_type="image/jpeg"
+                    "/v1/infer",
+                    data=b"anything",
+                    content_type="image/jpeg",
+                    headers={app_module.INTERNAL_TOKEN_HEADER: TEST_INTERNAL_TOKEN},
                 )
                 self.assertEqual(infer.status_code, 503)
                 self.assertIn("error", infer.get_json())

@@ -119,6 +119,8 @@ LABEL_MAP = {
 }
 
 INTERNAL_TOKEN_HEADER = "X-Internal-Token"
+if not os.environ.get("INTERNAL_API_TOKEN", ""):
+    logger.warning("INTERNAL_API_TOKEN is not set; /v1/infer will reject requests")
 
 
 def _configure_torch() -> None:
@@ -314,7 +316,7 @@ app = Flask(__name__)
 def _is_authorized() -> bool:
     expected = os.environ.get("INTERNAL_API_TOKEN", "")
     if not expected:
-        return True
+        return False
     provided = request.headers.get(INTERNAL_TOKEN_HEADER, "")
     return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
 
