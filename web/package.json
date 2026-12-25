@@ -1,0 +1,32 @@
+{
+  "name": "construction-safety-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "建筑安全智能监控平台 Web 前端",
+  "scripts": {
+    "dev": "vite",
+    "type-check": "vue-tsc --noEmit",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "axios": "1.23.0",
+    "echarts": "6.1.0",
+    "hls.js": "1.7.5",
+    "lucide-vue-next": "1.0.0",
+    "three": "0.188.0",
+    "vue": "3.5.48",
+    "vue-router": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/three": "0.188.0",
+    "@vitejs/plugin-vue": "6.1.2",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vue-tsc": "3.4.4"
+  }
+}

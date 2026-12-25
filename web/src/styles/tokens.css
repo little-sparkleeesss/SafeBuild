@@ -1,0 +1,93 @@
+:root {
+  color-scheme: dark;
+
+  /* Palette: industrial safety operations console */
+  --bg-deep: #060d17;
+  --bg-canvas: #091423;
+  --bg-surface: #0e1c2e;
+  --bg-surface-raised: #12243a;
+  --bg-surface-hover: #162b45;
+  --bg-input: #0a1728;
+  --bg-overlay: rgba(3, 8, 15, 0.72);
+
+  --border-subtle: rgba(143, 173, 205, 0.13);
+  --border-default: rgba(143, 173, 205, 0.22);
+  --border-strong: rgba(143, 173, 205, 0.38);
+
+  --text-primary: #f1f6fb;
+  --text-secondary: #b6c6d8;
+  --text-muted: #8195ad;
+  --text-faint: #5e738b;
+
+  --amber: #f6a723;
+  --amber-bright: #ffbe45;
+  --amber-text: #ffc766;
+  --amber-soft: rgba(246, 167, 35, 0.13);
+  --amber-border: rgba(246, 167, 35, 0.38);
+  --amber-ink: #1b1203;
+
+  --teal: #2dd4bf;
+  --teal-bright: #4ce7d2;
+  --teal-text: #6cebdc;
+  --teal-soft: rgba(45, 212, 191, 0.12);
+  --teal-border: rgba(45, 212, 191, 0.34);
+
+  --green: #2fd39f;
+  --green-text: #65e6bb;
+  --green-soft: rgba(47, 211, 159, 0.12);
+  --green-border: rgba(47, 211, 159, 0.34);
+
+  --red: #ff5f54;
+  --red-text: #ff928b;
+  --red-soft: rgba(255, 95, 84, 0.13);
+  --red-border: rgba(255, 95, 84, 0.38);
+
+  --orange: #ff7a59;
+  --orange-text: #ffa48d;
+  --orange-soft: rgba(255, 122, 89, 0.13);
+  --orange-border: rgba(255, 122, 89, 0.36);
+
+  --blue: #68b7ff;
+  --blue-text: #96cdff;
+  --blue-soft: rgba(104, 183, 255, 0.12);
+  --blue-border: rgba(104, 183, 255, 0.34);
+
+  --slate-badge-text: #a7b8cb;
+  --slate-badge-soft: rgba(129, 149, 173, 0.13);
+  --slate-badge-border: rgba(129, 149, 173, 0.3);
+
+  --focus-ring: #ffc766;
+
+  /* Typography */
+  --font-sans: "IBM Plex Sans Variable", "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC",
+    "Microsoft YaHei", "Source Han Sans SC", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  /* Geometry */
+  --radius-xs: 4px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-pill: 999px;
+
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.18);
+  --shadow-pop: 0 24px 70px rgba(0, 0, 0, 0.55);
+  --shadow-sticky: 0 10px 28px rgba(2, 7, 13, 0.42);
+
+  /* Layout */
+  --sidebar-w: 232px;
+  --sidebar-w-compact: 78px;
+  --topbar-h: 66px;
+  --page-pad-x: 28px;
+  --page-pad-y: 24px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --speed-fast: 140ms;
+  --speed-base: 220ms;
+
+  --z-topbar: 30;
+  --z-sidebar: 40;
+  --z-overlay: 80;
+  --z-toast: 120;
+}
