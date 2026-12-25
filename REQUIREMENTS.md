@@ -235,7 +235,7 @@
 
 - 推流入端：`rtmp://<host>:1935/live/<cameraId>?key=<streamKey>`；rtmp 服务的 `on_publish` 调用后端内部接口校验 `cameraId` 与 `key`，校验失败拒绝推流；`on_publish_done` 通知后端离线，后端同时周期性对账 RTMP 状态以覆盖重启期间仍在推流的情况。浏览器播放端为经网关获取的 HLS 地址 `/hls/<cameraId>.m3u8`，不包含推流密钥；RTMP 不是 REST，网页不能直接播放 RTMP。HLS 地址由后端授权接口返回，HLS 切片本身在可信演示网络内不再逐片签名。
 - rtmp/后端内部回调（仅内部网络，请求头带 `X-Internal-Token`）：`POST /internal/v1/rtmp/publish`（表单参数含 `app`、`name`、`args`，从 `args` 解析 `key`，通过返回 2xx，否则 403）与 `POST /internal/v1/rtmp/publish-done`（`app`、`name`）。内部查询 `GET /internal/v1/cameras` 返回已启用摄像头列表及内部 RTMP 拉流地址（`rtmp://rtmp:1935/live/<cameraId>`），供 Worker 使用，不返回密钥。
-- Flask 推理接口：`POST /v1/infer`，接收一帧 JPEG（`Content-Type: image/jpeg`），返回 `{detections:[{label,score,bbox:[x1,y1,x2,y2]}]}`，标签固定为 `HELMET` / `NO_HELMET`，`bbox` 为提交帧像素坐标。只在内部网络暴露，可要求 `X-Internal-Token`，结果不是业务报警。
+- Flask 推理接口：`POST /v1/infer`，接收一帧 JPEG（`Content-Type: image/jpeg`），返回 `{detections:[{label,score,bbox:[x1,y1,x2,y2]}]}`，标签固定为 `HELMET` / `NO_HELMET`，`bbox` 为提交帧像素坐标。只在内部网络暴露，要求 `X-Internal-Token`（未配置 `INTERNAL_API_TOKEN` 时拒绝推理请求），结果不是业务报警。
 - Worker 回调：`POST /internal/v1/vision-events`，请求头 `X-Internal-Token`，JSON 字段为 `eventId,cameraId,ts,type,confidence,bbox,snapshotUrl`（`type` 首版为 `NO_HELMET`，`bbox` 像素坐标，`snapshotUrl` 形如 `/snapshots/<eventId>.jpg`）。后端返回接受结果（`CREATED`/`DUPLICATE`/`SUPPRESSED`）或字段错误，不因重复回调新建报警。抓拍图写入共享快照卷，由网关只读提供 `/snapshots/` 访问（可信网络演示；失败时前端显示占位）。
 - Coze 若实现，只开放 `/open/v1/**` 只读查询并使用独立受限密钥，不复用管理员令牌。
 

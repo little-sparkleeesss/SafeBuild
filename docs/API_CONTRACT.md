@@ -168,13 +168,13 @@ AI `evidence`：
 
 ## 12. Flask 推理接口
 
-`POST /v1/infer`，请求头 `Content-Type: image/jpeg`（可选 `X-Internal-Token`），请求体为 JPEG 字节，成功返回：
+`POST /v1/infer`，请求头 `Content-Type: image/jpeg` 与 `X-Internal-Token`（必须匹配服务端 `INTERNAL_API_TOKEN`；缺失、错误或服务端未配置令牌均返回 401），请求体为 JPEG 字节，成功返回：
 
 ```json
 {"detections":[{"label":"NO_HELMET","score":0.91,"bbox":[120,80,180,170]}]}
 ```
 
-`label` 仅为 `HELMET` 或 `NO_HELMET`，`bbox` 为提交帧像素坐标整数。`GET /health` 返回 `{"status":"UP","model":"..."}`。
+`label` 仅为 `HELMET` 或 `NO_HELMET`，`bbox` 为提交帧像素坐标整数。`GET /health` 不校验内部令牌，返回 `{"status":"UP","model":"..."}` 或 503 `DOWN`。
 
 ## 13. 模拟器控制接口（默认端口 4100）
 

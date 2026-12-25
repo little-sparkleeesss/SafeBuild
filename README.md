@@ -139,4 +139,5 @@ podman run --rm --security-opt label=disable -v "$PWD:/src" -w /src quay.io/fedo
 - `deploy/media/` 的演示素材（约 180 KiB）由 `deploy/scripts/prepare-media.sh` 从模型快照示例图现场生成，仅 `deploy/media/README.md` 入库；AI 抓拍图等运行时图片不入库。
 - 设备凭据只保存 BCrypt 哈希，明文仅在创建/重置响应中返回一次；日志不打印明文凭据或完整 JWT。
 - AI 模型快照固定到 ModelScope 提交 `013e3f401e6aaf81dc03f8048515e33b78a09052`；`ai-inference/model-files.sha256` 校验必需文件，准备脚本与推理服务启动时都会检查，校验失败拒绝加载模型代码。
+- 推理接口 `/v1/infer` 强制校验 `X-Internal-Token`；`INTERNAL_API_TOKEN` 未配置时拒绝全部推理请求（401），`/health` 仅返回健康状态。
 - 内部接口 `/internal/v1/**` 需 `X-Internal-Token`，网关拒绝外部访问该路径前缀。

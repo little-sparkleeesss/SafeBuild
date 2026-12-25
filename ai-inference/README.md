@@ -52,7 +52,7 @@
 
 请求：
 
-- 请求头：`Content-Type: image/jpeg`；若配置了 `INTERNAL_API_TOKEN`，必须带匹配的 `X-Internal-Token`
+- 请求头：`Content-Type: image/jpeg` 与 `X-Internal-Token`（必须匹配服务端 `INTERNAL_API_TOKEN`）
 - 请求体：原始 JPEG 字节（不解析 multipart，不保存图片）
 
 成功响应 HTTP 200：
@@ -77,7 +77,7 @@
 | HTTP | 场景 |
 |---|---|
 | 400 | 空请求体、非图片/损坏/截断的 JPEG |
-| 401 | 配置了 `INTERNAL_API_TOKEN` 但缺少或错误的 `X-Internal-Token` |
+| 401 | 服务端未配置 `INTERNAL_API_TOKEN`（默认拒绝），或缺少/错误的 `X-Internal-Token` |
 | 503 | 模型未能加载（启动时加载失败或目录缺失） |
 | 500 | 推理过程异常 |
 
@@ -89,7 +89,7 @@
 | `MODEL_DIR` | `/models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052` | 本地模型快照目录（必须已存在且 SHA-256 校验通过，离线可加载） |
 | `MODEL_ID` | `iic/cv_tinynas_object-detection_damoyolo_safety-helmet` | 上报给 `/health` 的模型 ID |
 | `TORCH_THREADS` | 未设置（PyTorch 默认） | 设置 `torch.set_num_threads`，限制推理线程数 |
-| `INTERNAL_API_TOKEN` | 空 | 非空时 `/v1/infer` 校验 `X-Internal-Token`；`/health` 仍公开。Compose 会设置该值 |
+| `INTERNAL_API_TOKEN` | 空 | 必填；`/v1/infer` 校验 `X-Internal-Token`，未配置时拒绝所有推理请求（401）；`/health` 仍公开。Compose 会设置该值 |
 | `SCORE_FLOOR` | `0.05` | 返回检测的最低原始置信度（Worker 仍按 0.60 过滤） |
 | `LOG_LEVEL` | `INFO` | 服务自身日志级别；第三方日志固定压到 `ERROR` |
 | `MODELSCOPE_LOG_LEVEL` | `40`（`ERROR`） | 未显式设置时由应用默认设为 40，避免 ModelScope/timm 噪声 |
@@ -172,7 +172,7 @@ podman run --rm --network=none --security-opt label=disable -u 0 \
 - `000505.jpg` 返回 `NO_HELMET` 高置信度检测（最高分 > 0.60），框为合法整数像素坐标
 - `part2_002012.jpg` 返回 `HELMET` 高置信度检测，越界框被夹紧
 - 空请求体、垃圾字节、截断 JPEG 返回 400 JSON
-- 设置 `INTERNAL_API_TOKEN` 后缺少/错误令牌返回 401，正确令牌返回 200，`/health` 不受保护
+- 配置/未配置 `INTERNAL_API_TOKEN` 时缺少、错误、正确令牌的行为（未配置时默认拒绝并返回 401，正确令牌返回 200），`/health` 不受保护
 - 模型目录不可用、快照文件缺失或 SHA-256 校验失败时 `/health` 返回 503 DOWN、`/v1/infer` 返回 503；恢复后重新加载为 UP
 - 后处理对 numpy 数组/标量标签、未知类别、NaN、越界框、退化框、低分框的容错
 - `prepare_model.py` 的固定 revision、SHA-256 清单校验，以及缺失/空文件/篡改文件被拒绝
@@ -180,7 +180,7 @@ podman run --rm --network=none --security-opt label=disable -u 0 \
 ### 本地开发服务器
 
 ```bash
-PORT=5000 MODEL_DIR="$PWD/deploy/model-cache/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052" \
+PORT=5000 INTERNAL_API_TOKEN=change-me MODEL_DIR="$PWD/deploy/model-cache/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052" \
   python app.py
 ```
 
@@ -246,7 +246,7 @@ gunicorn 启动超时 120 秒，可覆盖较慢的冷启动。4 路并发请求�
   由 Worker 超时/退避处理；视频直播和主后端不受影响
 - 推理异常返回 500 JSON，不写文件、不影响后续请求
 - 无 GPU 时固定 `device="cpu"`；可通过 `TORCH_THREADS` 限制线程数，必要时 Worker 可降低采样频率
-- `/v1/infer` 可要求 `X-Internal-Token`，令牌只从环境变量读取，日志不打印令牌
+- `/v1/infer` 强制校验 `X-Internal-Token`（未配置 `INTERNAL_API_TOKEN` 时拒绝所有推理请求，返回 401），令牌只从环境变量读取，日志不打印令牌
 
 ## 已知限制
 
