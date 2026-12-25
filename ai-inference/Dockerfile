@@ -12,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     MPLCONFIGDIR=/tmp/matplotlib \
     MODELSCOPE_LOG_LEVEL=40 \
     MODEL_ID=iic/cv_tinynas_object-detection_damoyolo_safety-helmet \
-    MODEL_DIR=/models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/master \
+    MODEL_DIR=/models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052 \
     PORT=5000
 
 USER 0
@@ -32,7 +32,7 @@ RUN /opt/app-root/bin/python3 -m pip install \
         -r /app/requirements.txt \
     && /opt/app-root/bin/python3 -m pip check
 
-COPY app.py prepare_model.py README.md /app/
+COPY app.py prepare_model.py model-files.sha256 README.md /app/
 COPY tests /app/tests
 
 RUN chown -R 1001:0 /app && chmod -R g+rwX /app

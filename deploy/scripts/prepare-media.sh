@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CACHE_DIR="${MODEL_CACHE_DIR:-$ROOT/deploy/model-cache}"
 MEDIA_DIR="${MEDIA_DIR:-$ROOT/deploy/media}"
-DEMO_DIR="$CACHE_DIR/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/master/assets/demo"
+DEMO_DIR="$CACHE_DIR/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052/assets/demo"
 
 if [ ! -d "$DEMO_DIR" ]; then
   echo "未找到模型示例图目录: $DEMO_DIR；请先运行 deploy/scripts/prepare-models.sh" >&2

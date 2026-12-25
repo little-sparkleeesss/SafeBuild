@@ -100,7 +100,7 @@ services:
     environment:
       PORT: "5000"
       MODEL_ID: iic/cv_tinynas_object-detection_damoyolo_safety-helmet
-      MODEL_DIR: /models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/master
+      MODEL_DIR: /models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052
       MODELSCOPE_CACHE: /models
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
       TORCH_THREADS: "4"

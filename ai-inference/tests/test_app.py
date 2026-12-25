@@ -21,9 +21,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from prepare_model import DEFAULT_REVISION
+
 MODEL_RELATIVE = (
     "models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet"
-    "/snapshots/master"
+    f"/snapshots/{DEFAULT_REVISION}"
 )
 
 

@@ -20,6 +20,9 @@ import os
 import threading
 import time
 import warnings
+from pathlib import Path
+
+from prepare_model import DEFAULT_REVISION, verify_snapshot
 
 # Keep third-party libraries quiet; the log level env var is read on import by
 # ModelScope and must be a numeric logging level.
@@ -76,7 +79,8 @@ from PIL import Image
 DEFAULT_MODEL_ID = "iic/cv_tinynas_object-detection_damoyolo_safety-helmet"
 DEFAULT_MODEL_DIR = (
     "/models/models/"
-    "iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/master"
+    "iic--cv_tinynas_object-detection_damoyolo_safety-helmet"
+    f"/snapshots/{DEFAULT_REVISION}"
 )
 
 
@@ -165,6 +169,11 @@ def load_model():
         try:
             if not os.path.isdir(MODEL_DIR):
                 raise FileNotFoundError(f"model directory not found: {MODEL_DIR}")
+            problems = verify_snapshot(Path(MODEL_DIR))
+            if problems:
+                raise RuntimeError(
+                    "model snapshot integrity check failed: " + "; ".join(problems)
+                )
             from modelscope.pipelines import pipeline
             from modelscope.utils.constant import Tasks
 
