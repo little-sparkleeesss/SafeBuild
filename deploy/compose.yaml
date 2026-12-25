@@ -1,0 +1,217 @@
+name: safety-platform
+
+services:
+  mysql:
+    image: quay.io/sclorg/mysql-84-c9s:latest
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:${MYSQL_HOST_PORT:-13306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql/data
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+    restart: unless-stopped
+
+  redis:
+    image: quay.io/sclorg/redis-7-c9s:latest
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
+    volumes:
+      - redis-data:/var/lib/redis/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  platform-server:
+    image: localhost/safety-platform-server:latest
+    build:
+      context: ../platform-server
+    environment:
+      SERVER_PORT: "8080"
+      TCP_PORT: "9099"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+      SEED_OPERATOR_USERNAME: ${SEED_OPERATOR_USERNAME:-safety}
+      SEED_OPERATOR_PASSWORD: ${SEED_OPERATOR_PASSWORD}
+      NGINX_STAT_URL: http://rtmp:8080/stat
+      NGINX_CONTROL_URL: http://rtmp:8080/control
+      INTERNAL_RTMP_BASE_URL: rtmp://rtmp:1935/live
+      SNAPSHOT_DIR: /snapshots
+      ALARM_PM10_THRESHOLD: ${ALARM_PM10_THRESHOLD:-150}
+      ALARM_CONSECUTIVE_COUNT: ${ALARM_CONSECUTIVE_COUNT:-2}
+      ALARM_COOLDOWN_SECONDS: ${ALARM_COOLDOWN_SECONDS:-120}
+      AI_MIN_CONFIDENCE: ${AI_MIN_CONFIDENCE:-0.60}
+      DEFAULT_SPRAY_SECONDS: ${DEFAULT_SPRAY_SECONDS:-60}
+      COMMAND_ACK_TIMEOUT_MS: ${COMMAND_ACK_TIMEOUT_MS:-5000}
+      CAMERA_RECONCILE_INTERVAL_MS: ${CAMERA_RECONCILE_INTERVAL_MS:-5000}
+    volumes:
+      - ./snapshots:/snapshots:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health | grep -q UP"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 30s
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+
+  rtmp:
+    image: localhost/safety-rtmp:latest
+    build:
+      context: ./nginx-rtmp
+    environment:
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+    depends_on:
+      platform-server:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ai-inference:
+    image: localhost/safety-ai-inference:latest
+    build:
+      context: ../ai-inference
+    environment:
+      PORT: "5000"
+      MODEL_ID: iic/cv_tinynas_object-detection_damoyolo_safety-helmet
+      MODEL_DIR: /models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/master
+      MODELSCOPE_CACHE: /models
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      TORCH_THREADS: "4"
+    volumes:
+      - ./model-cache:/models:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+
+  vision-worker:
+    image: localhost/safety-vision-worker:latest
+    build:
+      context: ../vision-worker
+    environment:
+      BACKEND_INTERNAL_URL: http://platform-server:8080
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      INFER_URL: http://ai-inference:5000/v1/infer
+      SNAPSHOT_DIR: /snapshots
+      SNAPSHOT_PUBLIC_PREFIX: /snapshots/
+      SAMPLE_FPS: "1"
+      CONFIDENCE_THRESHOLD: "0.60"
+      HITS_REQUIRED: "3"
+      CONFIRM_WINDOW_MS: "5000"
+      COOLDOWN_MS: "30000"
+      CAMERA_REFRESH_MS: "30000"
+      INFER_TIMEOUT_MS: "10000"
+    volumes:
+      - ./snapshots:/snapshots
+    depends_on:
+      platform-server:
+        condition: service_healthy
+      ai-inference:
+        condition: service_healthy
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+
+  gateway:
+    image: localhost/safety-gateway:latest
+    build:
+      context: ..
+      dockerfile: deploy/nginx-gateway/Dockerfile
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./snapshots:/snapshots:ro
+    depends_on:
+      platform-server:
+        condition: service_healthy
+      rtmp:
+        condition: service_started
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+
+  device-simulator:
+    image: localhost/safety-device-simulator:latest
+    profiles: ["demo"]
+    build:
+      context: ../device-simulator
+    environment:
+      SIM_CONFIG: /runtime/simulator-config.json
+      TCP_HOST: platform-server
+      TCP_PORT: "9099"
+      RTMP_BASE_URL: rtmp://rtmp:1935/live
+      TEST_VIDEO: /media/no-helmet-demo.mp4
+      CONTROL_PORT: "4100"
+      SIM_LOG_LEVEL: info
+    volumes:
+      - ./runtime:/runtime
+      - ./media:/media:ro
+    ports:
+      - "127.0.0.1:${SIM_CONTROL_PORT:-4100}:4100"
+    depends_on:
+      platform-server:
+        condition: service_healthy
+      rtmp:
+        condition: service_started
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+
+  provision:
+    image: localhost/safety-device-simulator:latest
+    profiles: ["demo"]
+    build:
+      context: ../device-simulator
+    command: ["node", "dist/provision.js"]
+    environment:
+      API_BASE_URL: http://gateway:8080/api/v1
+      ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+      SIM_CONFIG: /runtime/simulator-config.json
+      TCP_HOST: platform-server
+      TCP_PORT: "9099"
+    volumes:
+      - ./runtime:/runtime
+    depends_on:
+      gateway:
+        condition: service_started
+      platform-server:
+        condition: service_healthy
+    security_opt:
+      - label=disable
+    restart: "no"
+
+volumes:
+  mysql-data:
+  redis-data:

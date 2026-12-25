@@ -1,0 +1,79 @@
+worker_processes 1;
+error_log /dev/stderr warn;
+pid /tmp/nginx-rtmp.pid;
+
+events {
+    worker_connections 1024;
+}
+
+rtmp {
+    server {
+        listen 1935;
+        chunk_size 4096;
+
+        application live {
+            live on;
+            record off;
+
+            hls on;
+            hls_path /tmp/hls;
+            hls_fragment 2s;
+            hls_playlist_length 12s;
+
+            drop_idle_publisher 10s;
+            on_publish http://127.0.0.1:8080/rtmp_hook/publish;
+            on_publish_done http://127.0.0.1:8080/rtmp_hook/publish-done;
+        }
+    }
+}
+
+http {
+    resolver __DNS_RESOLVER__ valid=5s ipv6=off;
+    access_log /dev/stdout;
+    default_type application/octet-stream;
+    sendfile on;
+
+    client_body_temp_path /tmp/client_temp;
+    proxy_temp_path /tmp/proxy_temp;
+    fastcgi_temp_path /tmp/fastcgi_temp;
+    uwsgi_temp_path /tmp/uwsgi_temp;
+    scgi_temp_path /tmp/scgi_temp;
+
+    server {
+        listen 8080;
+        server_name _;
+
+        location /stat {
+            rtmp_stat all;
+        }
+
+        location /hls {
+            alias /tmp/hls;
+            add_header Cache-Control no-cache always;
+            add_header Access-Control-Allow-Origin * always;
+            types {
+                application/vnd.apple.mpegurl m3u8;
+                video/mp2t ts;
+            }
+        }
+
+        location /rtmp_hook/ {
+            set $platform_upstream http://platform-server:8080;
+            rewrite ^/rtmp_hook/(.*)$ /internal/v1/rtmp/$1 break;
+            proxy_pass $platform_upstream;
+            proxy_http_version 1.1;
+            proxy_set_header Host platform-server;
+            proxy_set_header X-Internal-Token "__INTERNAL_API_TOKEN__";
+            proxy_read_timeout 10s;
+        }
+
+        location /control {
+            allow 127.0.0.1;
+            allow 10.0.0.0/8;
+            allow 172.16.0.0/12;
+            allow 192.168.0.0/16;
+            deny all;
+            rtmp_control all;
+        }
+    }
+}
