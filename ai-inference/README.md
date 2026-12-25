@@ -17,14 +17,18 @@
 | 原始类别 | `safety hat`、`no safety hat` |
 | 归一化标签 | `safety hat` -> `HELMET`，`no safety hat` -> `NO_HELMET`，其他类别忽略 |
 | 权重文件 | `damoyolo_tinynasL25_S_safetyhelmet.pt`（约 131 MB） |
+| 固定快照版本 | ModelScope 提交 `013e3f401e6aaf81dc03f8048515e33b78a09052` |
+| 完整性校验 | `model-files.sha256` 列出 5 个必需文件的 SHA-256；推理服务加载前校验 |
 
-模型权重不进入 Git 仓库，也不打包进镜像；由 `prepare_model.py` 预先下载到
-`deploy/model-cache`，运行时以只读卷挂载到容器 `/models`。
+模型权重不进入 Git 仓库，也不打包进镜像；由 `prepare_model.py` 按固定提交版本预先下载到
+`deploy/model-cache`，运行时以只读卷挂载到容器 `/models`。模型快照包含自定义结构代码
+`damoyolo.py`，加载时需要 `trust_remote_code=True`，因此先通过 SHA-256 校验才允许执行模型代码；
+校验失败时服务拒绝加载并保持 `/health` 503。
 
 默认本地快照路径：
 
 ```
-/models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/master
+/models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052
 ```
 
 ## 接口
@@ -82,7 +86,7 @@
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `PORT` | `5000` | 服务监听端口（gunicorn 与开发服务器均使用） |
-| `MODEL_DIR` | `/models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/master` | 本地模型快照目录（必须已存在，离线可加载） |
+| `MODEL_DIR` | `/models/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052` | 本地模型快照目录（必须已存在且 SHA-256 校验通过，离线可加载） |
 | `MODEL_ID` | `iic/cv_tinynas_object-detection_damoyolo_safety-helmet` | 上报给 `/health` 的模型 ID |
 | `TORCH_THREADS` | 未设置（PyTorch 默认） | 设置 `torch.set_num_threads`，限制推理线程数 |
 | `INTERNAL_API_TOKEN` | 空 | 非空时 `/v1/infer` 校验 `X-Internal-Token`；`/health` 仍公开。Compose 会设置该值 |
@@ -97,8 +101,10 @@
 | `app.py` | Flask 应用，模块级 `app`；启动时加载一次模型；`python app.py` 可起开发服务器 |
 | `requirements.txt` | 固定版本的直接与传递依赖（含 PyTorch CPU 索引与清华 PyPI 镜像配置） |
 | `Dockerfile` | 基于 `quay.io/sclorg/python-312-c9s:latest`，uid 1001 非 root 运行 |
-| `prepare_model.py` | 预先下载/校验 ModelScope 模型快照到 `MODELSCOPE_CACHE` |
+| `prepare_model.py` | 按固定 revision 下载/校验 ModelScope 模型快照到 `MODELSCOPE_CACHE` |
+| `model-files.sha256` | 固定快照必需文件的 SHA-256 清单（准备阶段与推理启动时共用） |
 | `tests/test_app.py` | `unittest` 测试：健康检查、真实图片推理、非法输入、令牌、异常加载、后处理边界 |
+| `tests/test_prepare_model.py` | `unittest` 测试：固定 revision、SHA-256 校验、缺失/篡改快照拒绝 |
 | `README.md` | 本文档 |
 
 ## 模型缓存准备
@@ -110,12 +116,14 @@
 deploy/model-cache/
 └── models/
     ├── iic--cv_tinynas_object-detection_damoyolo_safety-helmet/
-    │   └── snapshots/master/{configuration.json,damoyolo.py,*.pt,label_map.pkl,tinynas_L25_k1kx.txt,...}
-    └── iic/cv_tinynas_object-detection_damoyolo_safety-helmet -> ../iic--.../snapshots/master
+    │   └── snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052/{configuration.json,damoyolo.py,*.pt,label_map.pkl,tinynas_L25_k1kx.txt,...}
+    └── iic/cv_tinynas_object-detection_damoyolo_safety-helmet -> ../iic--.../snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052
 ```
 
-脚本是幂等的：快照完整时直接成功退出，不访问网络；`--force` 强制重新走 `snapshot_download`；
-`--offline` 只从本地缓存解析；`--model-id` / `--revision` 可覆盖（默认即上表模型与 `master`）。
+脚本是幂等的：快照完整且 5 个必需文件 SHA-256 与 `model-files.sha256` 一致时直接成功退出，不访问网络；
+已有快照校验不通过时拒绝继续（需人工检查或删除后重跑）；`--force` 强制重新走 `snapshot_download`；
+`--offline` 只从本地缓存解析；`--model-id` / `--revision` 可覆盖，但下载后仍必须通过同一份 SHA-256 清单校验。
+默认固定 revision 为提交 `013e3f401e6aaf81dc03f8048515e33b78a09052`，避免 `master` 漂移。
 
 `deploy/scripts/prepare-models.sh` 会在 Compose 启动前调用本脚本，并把 `MODELSCOPE_CACHE`
 设为 `deploy/model-cache` 的绝对路径。手动执行示例（在仓库根目录）：
@@ -165,13 +173,14 @@ podman run --rm --network=none --security-opt label=disable -u 0 \
 - `part2_002012.jpg` 返回 `HELMET` 高置信度检测，越界框被夹紧
 - 空请求体、垃圾字节、截断 JPEG 返回 400 JSON
 - 设置 `INTERNAL_API_TOKEN` 后缺少/错误令牌返回 401，正确令牌返回 200，`/health` 不受保护
-- 模型目录不可用时 `/health` 返回 503 DOWN、`/v1/infer` 返回 503；恢复后重新加载为 UP
+- 模型目录不可用、快照文件缺失或 SHA-256 校验失败时 `/health` 返回 503 DOWN、`/v1/infer` 返回 503；恢复后重新加载为 UP
 - 后处理对 numpy 数组/标量标签、未知类别、NaN、越界框、退化框、低分框的容错
+- `prepare_model.py` 的固定 revision、SHA-256 清单校验，以及缺失/空文件/篡改文件被拒绝
 
 ### 本地开发服务器
 
 ```bash
-PORT=5000 MODEL_DIR="$PWD/deploy/model-cache/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/master" \
+PORT=5000 MODEL_DIR="$PWD/deploy/model-cache/models/iic--cv_tinynas_object-detection_damoyolo_safety-helmet/snapshots/013e3f401e6aaf81dc03f8048515e33b78a09052" \
   python app.py
 ```
 
@@ -244,7 +253,7 @@ gunicorn 启动超时 120 秒，可覆盖较慢的冷启动。4 路并发请求�
 - 只做单帧目标检测，不做跨帧跟踪、人脸识别或身份绑定（范围外）
 - `bbox` 为模型输出浮点框按四舍五入转整数并夹紧后的结果，不做额外平滑
 - 仅返回 `SCORE_FLOOR` 以上的检测，低分结果可能被截断；Worker 需按 0.60 阈值自行判断
-- 模型类别与权重路径当前锁定为上述模型；更换模型需同步更新 `MODEL_ID`、`MODEL_DIR` 并验证 `LABEL_MAP`
+- 模型类别、快照 revision 与权重哈希当前锁定为上述模型；更换模型需同步更新 `MODEL_ID`、`MODEL_DIR`、`prepare_model.py` 的 `DEFAULT_REVISION` 与 `model-files.sha256`，并验证 `LABEL_MAP`
 - 推理串行执行以保证 CPU 线程安全；多摄像头高帧率并发时延迟会线性增加，演示负载下够用
 
 ## 许可

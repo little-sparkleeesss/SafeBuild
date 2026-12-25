@@ -16,7 +16,7 @@
 | 后端实现 | 生成 Spring Boot 工程、Flyway 表结构、JWT/RBAC、设备凭据、Netty 协议处理、遥测事务与扬尘规则、命令状态机、内部接口、WebSocket、启动对账及单元测试 | 编译、25 项单元测试、Compose 实机接口验证与故障场景验证（见测试报告） |
 | 前端实现 | 生成 Vue 3 看板/报警/三维/视频/设备/监测点页面、ECharts 图表、Three.js 场景、hls.js 播放器与 WebSocket 重连逻辑 | `vue-tsc`、`vite build`、无头浏览器登录页截图与联调 |
 | 设备模拟器 | 生成 TypeScript 模拟器、控制接口与 provisioning 脚本及测试 | 29 项自动化测试；容器内构建与 mock 联调；实机全链路验证 |
-| AI 推理与 Worker | 生成 Flask 推理服务、JavaCV Worker 抓拍/确认/回调逻辑及测试 | 10 项推理服务测试、68 项 Worker 单元/集成测试、实机 RTMP→AI 链路验证 |
+| AI 推理与 Worker | 生成 Flask 推理服务、JavaCV Worker 抓拍/确认/回调逻辑及测试 | 15 项推理服务测试、68 项 Worker 单元/集成测试、实机 RTMP→AI 链路验证 |
 | 部署与文档 | 起草 Compose、Nginx/RTMP 配置、脚本、README 与课程文档 | 干净环境启动、健康检查、幂等/故障演练与文档核对 |
 
 ## 2. 发现与修正记录（节选）
@@ -33,6 +33,7 @@
 10. **推流编码兜底**：容器内 `ffmpeg-free` 无 `libx264`，首次推流失败后模拟器永久切到 `libx264` 导致无法恢复 → 检测 “Unknown encoder / Encoder not found” 后标记不可用并恢复 `copy` 重试，补充单元测试。
 11. **摄像头对账**：凭据重置断开推流后，Worker 的播放客户端仍出现在 `/stat` 中，旧解析把任意流都判为在线 → 仅统计包含 `<publishing/>` 的流；同时把 Nginx-rtmp 改为单 worker 进程以正确共享流状态。
 12. **容器重启 DNS 缓存**：Podman 重启容器会更换 IP，Nginx 静态 `proxy_pass` 与 JVM DNS 缓存导致重启后 502/超时 → 网关与 rtmp 入口脚本注入容器 DNS 解析器并使用变量式 `proxy_pass`，Java 服务设置 `sun.net.inetaddr.ttl=5`。
+13. **模型快照供应链固定**：安全审查指出 `trust_remote_code=True` 配合默认 `master` 版本存在模型代码漂移/替换风险 → 将 `prepare_model.py` 的默认 revision 固定到提交 `013e3f401e6aaf81dc03f8048515e33b78a09052`，新增 `model-files.sha256` 锁定 5 个必需文件哈希；准备脚本与 `app.py` 加载前均校验，篡改/缺失时拒绝加载，并补充 5 项校验测试（推理服务共 15 项）。
 
 ## 3. 人工审查与验证要求
 
