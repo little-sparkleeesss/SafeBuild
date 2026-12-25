@@ -1,0 +1,13 @@
+.git
+.env
+node_modules
+**/node_modules
+**/dist
+**/target
+**/__pycache__
+deploy/model-cache
+deploy/snapshots
+deploy/runtime
+deploy/media
+docs
+*.log

@@ -1,0 +1,34 @@
+# 构建产物
+target/
+dist/
+build/
+node_modules/
+__pycache__/
+*.pyc
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# 本地环境与密钥
+.env
+.env.*
+!.env.example
+.tools/
+.cache/
+
+# 运行时生成物
+deploy/runtime/
+deploy/model-cache/
+deploy/media/*
+!deploy/media/README.md
+deploy/snapshots/
+deploy/.volumes/
+device-simulator/runtime-config.json
+*.log
+.venv/
+venv/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
